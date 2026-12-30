@@ -24,7 +24,7 @@
 # wrapped so one failure never stops the rest, and slow ones get a time limit.
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-SURVEY_VERSION=1.2
+SURVEY_VERSION=1.3
 
 # SURVEY_ROOT: tests run this against a fake root; empty on a printer
 R=${SURVEY_ROOT:-}
@@ -141,19 +141,56 @@ trap 'rm -rf "$WORK" "$LOCK"; exit 0' HUP INT TERM
 STICK_ROOT=$(dirname "$STICK")
 STICK_DEV=
 [ -z "$R" ] && STICK_DEV=$(awk -v d="$STICK_ROOT" '$2 == d { dev = $1 } END { print dev }' /proc/mounts 2>/dev/null)
+# dev_there NAME: does the block device (sda1) still exist? Where sysfs
+# shows it depends on the kernel: /sys/class/block/sda1 on the 2X, 1X and
+# 7X, but only /sys/block/sda/sda1 on the 3.2 kernel of the DP200 family
+# and the 3DWOX 1 (CONFIG_SYSFS_DEPRECATED: no /sys/class/block at all).
+# Up to v1.2 only the first was tried, so on those printers the survey
+# took the stick for pulled at its first step and saved nothing.
+# /proc/partitions lists the device on every kernel.
+SYS=${SURVEY_SYS:-/sys}
+PARTS=${SURVEY_PARTS:-/proc/partitions}
+dev_there() {
+    [ -e "$SYS/class/block/$1" ] && return 0
+    [ -e "$SYS/block/$1" ] && return 0
+    for _p in "$SYS"/block/*/"$1"; do
+        [ -e "$_p" ] && return 0
+    done
+    awk -v n="$1" '$4 == n { f = 1 } END { exit !f }' "$PARTS" 2>/dev/null
+}
 stick_in() {
     # tests: the stick "comes out" when SURVEY_PULL_FLAG's file appears
     [ -n "$R" ] && { [ -d "$STICK" ] && [ ! -e "${SURVEY_PULL_FLAG:-/nonexistent/flag}" ]; return; }
     if [ -n "$STICK_DEV" ]; then
         awk -v d="$STICK_ROOT" -v s="$STICK_DEV" '$1 == s && $2 == d { f = 1 } END { exit !f }' /proc/mounts 2>/dev/null &&
-            [ -e "/sys/class/block/${STICK_DEV#/dev/}" ]
+            dev_there "${STICK_DEV#/dev/}"
     else
         awk -v d="$STICK_ROOT" '$2 == d { f = 1 } END { exit !f }' /proc/mounts 2>/dev/null
     fi
 }
+# A note on the stick while the survey runs, so that a run that stops
+# or is cut off still leaves something to send us. Written only while
+# the stick's folder is a mount point (else it would be a folder on the
+# printer's own flash); removed once the report is saved.
+NOTE=$STICK_ROOT/survey_started.txt
+note_ok() {
+    [ -n "$R" ] && { [ -d "$STICK" ]; return; }
+    awk -v d="$STICK_ROOT" '$2 == d { f = 1 } END { exit !f }' /proc/mounts 2>/dev/null
+}
+note() {
+    note_ok || return 0
+    echo "$*" >> "$NOTE" 2>/dev/null
+    sync
+    return 0
+}
+note "Sindoh model survey $SURVEY_VERSION started."
+note "If there is no survey_....txt report on this stick, the survey did not"
+note "finish. Plug the stick in again and leave it for 3 minutes. If there"
+note "is still no report, please send us this file."
 # pulled out during the survey: nothing can be saved, so stop
 pulled() {
     log "stick removed during the survey: stopping, nothing saved"
+    note "stopped: the stick looked removed (device ${STICK_DEV:-unknown})"
     rm -rf "$WORK" "$LOCK"
     exit 0
 }
@@ -509,8 +546,11 @@ if [ $STICK_OK = 0 ]; then
 elif [ -s "$OUT" ]; then
     _kb=$(( $(wc -c < "$OUT") / 1024 ))
     log "wrote $OUT ($_kb KB)"
+    rm -f "$NOTE" 2>/dev/null
+    sync
 else
     log "could not write the report to the stick"
+    note "stopped: could not write the report file"
 fi
 rm -rf "$WORK" "$LOCK" 2>/dev/null
 # always 0: the stock auto_update.sh stops on a failed script

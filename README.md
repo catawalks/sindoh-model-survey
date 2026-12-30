@@ -10,10 +10,13 @@ The printer's own USB update runs it, so you don't need a serial cable, a
 root shell or any extra software. It saves one text file on the stick. Send
 us that file.
 
-> **Status:** v1.1 runs on real hardware: on a 3DWOX 1X it saved a
-> complete report in about 15 seconds, with the printer's screen and
-> programs untouched and no change to the printer. Other models are waiting
-> for their first owner run. See [Tested so far](#tested-so-far).
+> **Status:** v1.3 fixes a fault that made v1.0 to v1.2 save **nothing**
+> on the DP200 family and the 3DWOX 1 (reported by a 3DWOX 1 owner; if
+> you tried before and got no file, please try again with v1.3). It runs
+> on real hardware on a 3DWOX 1X and a 2X: a complete report in 15 to 25
+> seconds, with the printer's screen and programs untouched. The DP200
+> family, 3DWOX 1 and 7X are waiting for their first report. See
+> [Tested so far](#tested-so-far).
 
 ## Supported printers
 
@@ -54,17 +57,23 @@ folders works on every model above.
    survey if it finds one.
 4. **Eject the stick** in Windows (*Safely Remove Hardware*), then plug it
    into the printer while the printer is on, idle and not printing.
-5. **Leave the stick in for 1 minute.** **Nothing changes on the screen**:
+5. **Leave the stick in for 3 minutes.** **Nothing changes on the screen**:
    it looks like nothing is happening, but the survey is running in the
    background. Don't touch the printer meanwhile.
-6. **Pull the stick out** after the minute. Nothing on the printer needs to
+6. **Pull the stick out** after the 3 minutes. Nothing on the printer needs to
    be restarted.
 7. **Find the report.** Put the stick back in your PC. The report is at the
    top level of the stick, named like
    `survey_RODUP_220111_1_3DWOX1_20261120-153000.txt` (firmware, model
-   code, date). If it isn't there, plug the stick into the printer again,
-   leave it in for 2 minutes, and send whatever is on the stick. A stick
-   pulled out too early saves nothing.
+   code, date). If it isn't there, look for `survey_started.txt`: the
+   survey writes that note when it starts and removes it when the report
+   is saved. Plug the stick into the printer again, leave it in for 5
+   minutes, and if there is still no report, send us that note (or tell
+   us that not even the note appeared). No note at all means the printer
+   never started the survey: check that the folders are at the top level
+   of the stick, and that the stick has a normal partition (a stick that
+   Windows shows as one FAT32 drive is fine; if in doubt, delete its
+   partition in Disk Management, create a new one and format it FAT32).
 8. **Send us the file.** Open an issue on this repository and attach it,
    and say which printer it is (model and brand). Read it first if you
    like: it's plain text.
@@ -205,7 +214,18 @@ files.
 - **v1.2 (this release)** adds the size of each folder at the top of the
   root and in `/app` (to see what fills a 3DWOX 1's flash); that part
   ran on the 1X by hand (28 folders, a few seconds). The rest is v1.1.
-- The DP200 family, 3DWOX 1, 2X and 7X have not run it yet. A DP200 that
+- **v1.3 (this release)** fixes the check for "is the stick still in":
+  it looked for the stick under `/sys/class/block`, which the 3.2 kernel
+  of the DP200 family and the 3DWOX 1 does not have (it is built with
+  the old sysfs layout, `CONFIG_SYSFS_DEPRECATED`). So on those printers
+  v1.0 to v1.2 took the stick for pulled at the first step and saved
+  nothing. The check now also looks in `/sys/block` and
+  `/proc/partitions`, and the survey leaves `survey_started.txt` on the
+  stick until the report is saved. Tested on the PC against each layout,
+  and the whole v1.3 survey ran on a 2X, started by hand with its SD card
+  standing in for the stick (`PRIME_210419_2`, 22 seconds,
+  670 KB report). It has **not** run on a 3.2 kernel printer yet.
+- The DP200 family, 3DWOX 1 and 7X have not run it yet. A DP200 that
   runs other firmware (for example a Klipper conversion) won't run it at
   all: it needs Sindoh's own firmware, whose USB updater starts it.
 
