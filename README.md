@@ -14,8 +14,9 @@ us that file.
 > on the DP200 family and the 3DWOX 1 (reported by a 3DWOX 1 owner; if
 > you tried before and got no file, please try again with v1.3). It runs
 > on real hardware on a 3DWOX 1X and a 2X: a complete report in 15 to 25
-> seconds, with the printer's screen and programs untouched. The DP200
-> family, 3DWOX 1 and 7X are waiting for their first report. See
+> seconds, with the printer's screen and programs untouched. An owner's
+> 3DWOX 1 sent a complete report too (v1.3, 2026-12-30). The DP200
+> family and 7X are waiting for their first report. See
 > [Tested so far](#tested-so-far).
 
 ## Supported printers
@@ -224,8 +225,11 @@ files.
   stick until the report is saved. Tested on the PC against each layout,
   and the whole v1.3 survey ran on a 2X, started by hand with its SD card
   standing in for the stick (`PRIME_210419_2`, 22 seconds,
-  670 KB report). It has **not** run on a 3.2 kernel printer yet.
-- The DP200 family, 3DWOX 1 and 7X have not run it yet. A DP200 that
+  670 KB report). **First run on a 3.2 kernel printer: 2026-12-30**, an
+  owner's 3DWOX 1 (`RODUP_200730_4`), a complete report in 41 seconds.
+- **Known gap in v1.3:** the kernel log part shows the serial number of
+  the USB stick itself (not the printer's) in full.
+- The DP200 family and 7X have not run it yet. A DP200 that
   runs other firmware (for example a Klipper conversion) won't run it at
   all: it needs Sindoh's own firmware, whose USB updater starts it.
 
